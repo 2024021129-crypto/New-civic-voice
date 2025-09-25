@@ -1,0 +1,429 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Civic Voice Classification</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            padding: 20px;
+        }
+        
+        .container {
+            max-width: 800px;
+            margin: 0 auto;
+            background: white;
+            border-radius: 15px;
+            box-shadow: 0 20px 40px rgba(0,0,0,0.1);
+            overflow: hidden;
+        }
+        
+        .header {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 30px;
+            text-align: center;
+        }
+        
+        .header h1 {
+            font-size: 2.5em;
+            margin-bottom: 10px;
+        }
+        
+        .header p {
+            font-size: 1.1em;
+            opacity: 0.9;
+        }
+        
+        .content {
+            padding: 40px;
+        }
+        
+        .upload-section {
+            background: #f8f9fa;
+            border: 2px dashed #dee2e6;
+            border-radius: 10px;
+            padding: 40px;
+            text-align: center;
+            margin-bottom: 30px;
+            transition: all 0.3s ease;
+        }
+        
+        .upload-section:hover {
+            border-color: #667eea;
+            background: #f0f4ff;
+        }
+        
+        .upload-section.dragover {
+            border-color: #667eea;
+            background: #e7f1ff;
+            transform: scale(1.02);
+        }
+        
+        .file-input {
+            display: none;
+        }
+        
+        .upload-btn {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            border: none;
+            padding: 15px 30px;
+            border-radius: 25px;
+            font-size: 1.1em;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            margin: 10px;
+        }
+        
+        .upload-btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 10px 20px rgba(0,0,0,0.2);
+        }
+        
+        .upload-btn:disabled {
+            background: #ccc;
+            cursor: not-allowed;
+            transform: none;
+        }
+        
+        .file-info {
+            background: #e8f5e8;
+            border: 1px solid #c3e6c3;
+            border-radius: 8px;
+            padding: 15px;
+            margin: 20px 0;
+            display: none;
+        }
+        
+        .results {
+            margin-top: 30px;
+            padding: 20px;
+            background: #f8f9fa;
+            border-radius: 10px;
+            display: none;
+        }
+        
+        .result-item {
+            background: white;
+            padding: 15px;
+            margin: 10px 0;
+            border-radius: 8px;
+            border-left: 4px solid #667eea;
+        }
+        
+        .confidence-bar {
+            width: 100%;
+            height: 10px;
+            background: #e9ecef;
+            border-radius: 5px;
+            margin: 10px 0;
+            overflow: hidden;
+        }
+        
+        .confidence-fill {
+            height: 100%;
+            background: linear-gradient(90deg, #28a745, #ffc107, #dc3545);
+            transition: width 0.5s ease;
+        }
+        
+        .loading {
+            display: none;
+            text-align: center;
+            padding: 20px;
+        }
+        
+        .spinner {
+            border: 4px solid #f3f3f3;
+            border-top: 4px solid #667eea;
+            border-radius: 50%;
+            width: 50px;
+            height: 50px;
+            animation: spin 1s linear infinite;
+            margin: 0 auto 20px;
+        }
+        
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+        
+        .error {
+            background: #f8d7da;
+            color: #721c24;
+            border: 1px solid #f5c6cb;
+            border-radius: 8px;
+            padding: 15px;
+            margin: 20px 0;
+            display: none;
+        }
+        
+        .success {
+            background: #d4edda;
+            color: #155724;
+            border: 1px solid #c3e6cb;
+            border-radius: 8px;
+            padding: 15px;
+            margin: 20px 0;
+        }
+        
+        .class-prob {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin: 5px 0;
+            padding: 5px 0;
+        }
+        
+        .prob-bar {
+            width: 60%;
+            height: 8px;
+            background: #e9ecef;
+            border-radius: 4px;
+            overflow: hidden;
+            margin-left: 10px;
+        }
+        
+        .prob-fill {
+            height: 100%;
+            background: #667eea;
+            transition: width 0.3s ease;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>🎤 Civic Voice Classification</h1>
+            <p>Upload audio files to classify civic complaints: Garbage, Potholes, or Streetlight issues</p>
+        </div>
+        
+        <div class="content">
+            <div class="upload-section" id="uploadSection">
+                <h3>📁 Upload Audio File</h3>
+                <p>Drag and drop an audio file here or click to browse</p>
+                <p><small>Supported formats: MP3, WAV, M4A, OGG, FLAC (Max 10MB)</small></p>
+                <input type="file" id="fileInput" class="file-input" accept="audio/*">
+                <button class="upload-btn" onclick="document.getElementById('fileInput').click()">
+                    Choose File
+                </button>
+                <button class="upload-btn" id="predictBtn" onclick="predictAudio()" disabled>
+                    🎯 Classify Audio
+                </button>
+            </div>
+            
+            <div class="file-info" id="fileInfo">
+                <h4>📄 Selected File:</h4>
+                <p id="fileName"></p>
+                <p id="fileSize"></p>
+            </div>
+            
+            <div class="loading" id="loading">
+                <div class="spinner"></div>
+                <p>Analyzing audio... Please wait</p>
+            </div>
+            
+            <div class="error" id="errorDiv">
+                <h4>❌ Error:</h4>
+                <p id="errorMessage"></p>
+            </div>
+            
+            <div class="results" id="results">
+                <h3>🎯 Classification Results</h3>
+                <div id="resultContent"></div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let selectedFile = null;
+        const API_BASE_URL = 'https://your-vercel-app.vercel.app'; // Replace with your actual Vercel URL
+        
+        // File input handling
+        document.getElementById('fileInput').addEventListener('change', handleFileSelect);
+        
+        // Drag and drop handling
+        const uploadSection = document.getElementById('uploadSection');
+        
+        uploadSection.addEventListener('dragover', (e) => {
+            e.preventDefault();
+            uploadSection.classList.add('dragover');
+        });
+        
+        uploadSection.addEventListener('dragleave', (e) => {
+            e.preventDefault();
+            uploadSection.classList.remove('dragover');
+        });
+        
+        uploadSection.addEventListener('drop', (e) => {
+            e.preventDefault();
+            uploadSection.classList.remove('dragover');
+            const files = e.dataTransfer.files;
+            if (files.length > 0) {
+                handleFile(files[0]);
+            }
+        });
+        
+        function handleFileSelect(event) {
+            const file = event.target.files[0];
+            if (file) {
+                handleFile(file);
+            }
+        }
+        
+        function handleFile(file) {
+            // Validate file size (10MB limit)
+            if (file.size > 10 * 1024 * 1024) {
+                showError('File size too large. Please select a file smaller than 10MB.');
+                return;
+            }
+            
+            // Validate file type
+            const allowedTypes = ['audio/mpeg', 'audio/wav', 'audio/x-wav', 'audio/mp4', 'audio/ogg', 'audio/flac'];
+            const fileExtensions = ['.mp3', '.wav', '.m4a', '.ogg', '.flac'];
+            
+            if (!allowedTypes.includes(file.type) && !fileExtensions.some(ext => file.name.toLowerCase().endsWith(ext))) {
+                showError('Invalid file type. Please select an audio file (MP3, WAV, M4A, OGG, FLAC).');
+                return;
+            }
+            
+            selectedFile = file;
+            
+            // Show file info
+            document.getElementById('fileName').textContent = file.name;
+            document.getElementById('fileSize').textContent = `Size: ${(file.size / 1024 / 1024).toFixed(2)} MB`;
+            document.getElementById('fileInfo').style.display = 'block';
+            
+            // Enable predict button
+            document.getElementById('predictBtn').disabled = false;
+            
+            // Hide previous results and errors
+            hideElements(['results', 'errorDiv']);
+        }
+        
+        async function predictAudio() {
+            if (!selectedFile) {
+                showError('Please select an audio file first.');
+                return;
+            }
+            
+            // Show loading
+            document.getElementById('loading').style.display = 'block';
+            document.getElementById('predictBtn').disabled = true;
+            hideElements(['results', 'errorDiv']);
+            
+            try {
+                const formData = new FormData();
+                formData.append('file', selectedFile);
+                
+                const response = await fetch(`${API_BASE_URL}/predict`, {
+                    method: 'POST',
+                    body: formData
+                });
+                
+                if (!response.ok) {
+                    const errorData = await response.json();
+                    throw new Error(errorData.detail || `HTTP error! status: ${response.status}`);
+                }
+                
+                const result = await response.json();
+                displayResults(result);
+                
+            } catch (error) {
+                console.error('Error:', error);
+                showError(`Failed to classify audio: ${error.message}`);
+            } finally {
+                document.getElementById('loading').style.display = 'none';
+                document.getElementById('predictBtn').disabled = false;
+            }
+        }
+        
+        function displayResults(result) {
+            const resultContent = document.getElementById('resultContent');
+            
+            const confidence = Math.round(result.confidence * 100);
+            const confidenceColor = confidence > 70 ? '#28a745' : confidence > 50 ? '#ffc107' : '#dc3545';
+            
+            let html = `
+                <div class="result-item">
+                    <h4>🎯 Predicted Class: <strong>${result.predicted_class.toUpperCase()}</strong></h4>
+                    <p>Confidence: ${confidence}%</p>
+                    <div class="confidence-bar">
+                        <div class="confidence-fill" style="width: ${confidence}%; background: ${confidenceColor};"></div>
+                    </div>
+                </div>
+                
+                <div class="result-item">
+                    <h4>📊 All Class Probabilities:</h4>
+            `;
+            
+            // Sort probabilities by value (descending)
+            const sortedProbs = Object.entries(result.class_probabilities)
+                .sort((a, b) => b[1] - a[1]);
+            
+            sortedProbs.forEach(([className, prob]) => {
+                const percentage = Math.round(prob * 100);
+                html += `
+                    <div class="class-prob">
+                        <span><strong>${className.charAt(0).toUpperCase() + className.slice(1)}:</strong> ${percentage}%</span>
+                        <div class="prob-bar">
+                            <div class="prob-fill" style="width: ${percentage}%;"></div>
+                        </div>
+                    </div>
+                `;
+            });
+            
+            html += `
+                </div>
+                
+                <div class="result-item">
+                    <h4>🎵 Audio Information:</h4>
+                    <p><strong>Filename:</strong> ${result.audio_info.filename}</p>
+                    <p><strong>Duration:</strong> ${result.audio_info.duration_seconds.toFixed(2)} seconds</p>
+                    <p><strong>Sample Rate:</strong> ${result.audio_info.sample_rate} Hz</p>
+                </div>
+            `;
+            
+            resultContent.innerHTML = html;
+            document.getElementById('results').style.display = 'block';
+        }
+        
+        function showError(message) {
+            document.getElementById('errorMessage').textContent = message;
+            document.getElementById('errorDiv').style.display = 'block';
+            hideElements(['results']);
+        }
+        
+        function hideElements(elementIds) {
+            elementIds.forEach(id => {
+                document.getElementById(id).style.display = 'none';
+            });
+        }
+        
+        // Test API connection on page load
+        window.addEventListener('load', async () => {
+            try {
+                const response = await fetch(`${API_BASE_URL}/health`);
+                if (response.ok) {
+                    const health = await response.json();
+                    console.log('API Health:', health);
+                } else {
+                    console.warn('API health check failed');
+                }
+            } catch (error) {
+                console.warn('Could not connect to API:', error.message);
+                showError('Could not connect to the API. Please check if the server is running.');
+            }
+        });
+    </script>
+</body>
+</html>
